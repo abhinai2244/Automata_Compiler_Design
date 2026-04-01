@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Dynamic C++ Compiler - 6 Phases</title>
+    <style>
+        :root {
+            --bg-dark: #f0f2f5;
+            --bg-panel: #ffffff;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --text: #1f2937;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 26px;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: 0.5px;
+        }
+
+        .editor-section {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            gap: 15px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        .editor-section textarea {
+            flex: 1;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #0f172a;
+            padding: 12px 16px;
+            font-size: 15px;
+            font-family: 'Consolas', monospace;
+            border-radius: 6px;
+            outline: none;
+            transition: border-color 0.2s;
+            resize: vertical;
+            min-height: 120px;
+            white-space: pre;
+            line-height: 1.4;
+        }
+
+        .editor-section textarea:focus {
+            border-color: var(--accent);
+        }
+
+        .btn-compile {
+            background: var(--accent);
+            color: #ffffff;
+            border: none;
+            padding: 0 25px;
+            font-size: 16px;
+            font-weight: 700;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-compile:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-compile:disabled {
+            background: #555;
+            cursor: not-allowed;
+            color: #888;
+            transform: none;
+        }
+
+        .phases-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            flex: 1;
+        }
+
+        .phase-box {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+
+        .phase-header {
+            background: #f8fafc;
+            padding: 10px 15px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #334155;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .phase-metrics {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .phase-time {
+            font-size: 13px;
+            color: #0ea5e9;
+            font-family: monospace;
+            font-weight: 600;
+        }
+
+        .phase-status {
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: #e2e8f0;
+            color: #64748b;
+            font-family: sans-serif;
+            font-weight: 600;
+        }
+
+        .phase-status.done {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+
+        .phase-status.error {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .phase-content {
+            padding: 15px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13.5px;
+            color: #1e293b;
+            flex: 1;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            line-height: 1.5;
+            min-height: 180px;
+            max-height: 350px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #666;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+    </script>
+</head>
+
+<body>
+
+    <div class="header" style="justify-content: center; text-align: center; margin-bottom: 30px;">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+            <img src="https://vectorseek.com/wp-content/uploads/2024/02/Amrita-Vishwa-Vidyapeetham-Horizontal-Logo-Vector.svg-.png"
+                alt="Amrita Logo" style="height: 80px; width: auto;">
+            <div>
+                <h1 style="color: #1e3a8a; font-size: 32px;">AUTOMATA Compiler Design</h1>
+                <div style="color: #475569; font-size: 18px; margin-top: 8px; font-weight: 600; letter-spacing: 0.5px;">
+                    Course Code: 20CYS315</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="editor-section">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 10px;">
+            <div style="font-size: 13px; font-weight: 600; color: #64748b;">Source Code</div>
+            <textarea id="codeEditor" spellcheck="false" autocomplete="off" style="min-height: 300px;">
+// C++ program to check if a given character is vowel or consonant
+#include <iostream>
+using namespace std;
+
+void vowelOrConsonant(char x) {
+    if (x == 'a' || x == 'e' || x == 'i' || x == 'o' || x == 'u' ||
+        x == 'A' || x == 'E' || x == 'I' || x == 'O' || x == 'U')
+        cout << "Vowel" << endl;
+    else
+        cout << "Consonant" << endl;
+}
+
+int main() {
+    vowelOrConsonant('c');
+    vowelOrConsonant('E');
+    return 0;
+}
+</textarea>
+        </div>
+        <div style="width: 300px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="font-size: 13px; font-weight: 600; color: #64748b;">Standard Input (for Box 7)</div>
+            <textarea id="stdinEditor" spellcheck="false" autocomplete="off" placeholder="Enter input here..."
+                style="flex: 1; background: #f1f5f9; border-color: #cbd5e1; font-family: monospace;"></textarea>
+            <button class="btn-compile" id="compileBtn" onclick="runCompiler()"
+                style="height: 50px; justify-content: center; width: 100%;">
+                <svg fill="currentColor" height="20" viewBox="0 0 24 24" width="20">
+                    <path d="M8 5v14l11-7z" />
+                </svg>
+                COMPILE INSTANTLY
+            </button>
+        </div>
+    </div>
+
+    <div class="phases-grid">
+        <div class="phase-box" id="box-1">
+            <div class="phase-header">
+                <span>1. Lexical Analysis</span>
+                <div class="phase-metrics">
+                    <span class="phase-time" id="time-1"></span>
+                    <span class="phase-status" id="status-1">Waiting</span>
+                </div>
+            </div>
+            <div class="phase-content" id="content-1"></div>
+        </div>
+        <div class="phase-box" id="box-2">
+            <div class="phase-header">
+                <span>2. Syntax Parsing (AST)</span>
+                <div class="phase-metrics">
+                    <span class="phase-time" id="time-2"></span>
+                    <span class="phase-status" id="status-2">Waiting</span>
+                </div>
+            </div>
+            <div class="phase-content" id="content-2" style="color: #059669;"></div>
+        </div>
+        <div class="phase-box" id="box-3">
+            <div class="phase-header">
+                <span>3. Semantic Analysis</span>
+                <div class="phase-metrics">
+                    <span class="phase-time" id="time-3"></span>
+                    <span class="phase-status" id="status-3">Waiting</span>
+                </div>
+            </div>
+            <div class="phase-content" id="content-3" style="color: #d97706;"></div>
+        </div>
+        <div class="phase-box" id="box-4">
+            <div class="phase-header">
+                <span>4. Intermediate Code (TAC)</span>
+                <div class="phase-metrics">
+                    <span class="phase-time" id="time-4"></span>
+                    <span class="phase-status" id="status-4">Waiting</span>
+                </div>
+            </div>
+            <div class="phase-content" id="content-4" style="color: #0284c7;"></div>
+        </div>
+        <div class="phase-box" id="box-5">
+            <div class="phase-header">
+                <span>5. Code Optimization</span>
+                <div class="phase-metrics">
+                    <span class="phase-time" id="time-5"></span>
+                    <span class="phase-status" id="status-5">Waiting</span>
+                </div>
+            </div>
+            <div class="phase-content" id="content-5" style="color: #7c3aed;"></div>
+        </div>
+        <div class="phase-box" id="box-6">
+            <div class="phase-header">
+                <span>6. Target Assembly Gen</span>
+                <div class="phase-metrics">
+                    <span class="phase-time" id="time-6"></span>
+                    <span class="phase-status" id="status-6">Waiting</span>
+                </div>
+            </div>
+            <div class="phase-content" id="content-6" style="color: #e11d48;"></div>
+        </div>
+        <div class="phase-box" id="box-7" style="grid-column: span 3;">
+            <div class="phase-header" style="background: #f1f5f9;">
+                <span style="color: #2563eb;">⚡ 7. Native Execution Output (GCC)</span>
+                <div class="phase-metrics">
+                    <span class="phase-status done" id="status-7" style="display:none">Completed</span>
+                </div>
+            </div>
+            <div class="phase-content" id="content-7" style="color: #0f172a; background: #e2e8f0; min-height: 100px;">
+            </div>
+        </div>
+        <div class="phase-box" id="box-scope"
+            style="display: none; grid-column: span 3; margin-top: 20px; border: 2px solid #2563eb;">
+            <div class="phase-header" style="background: #e0e7ff;">
+                <span style="color: #1e40af; font-weight: 800;">🔍 8. Scope Resolution Analysis (::)</span>
+                <div class="phase-metrics">
+                    <span class="phase-status done">Active</span>
+                </div>
+            </div>
+            <div class="phase-content" id="content-scope" style="background: #f8fafc; color: #1e293b; padding: 20px;">
+                <!-- Content will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const textarea = document.getElementById('codeEditor');
+            textarea.addEventListener('input', function () {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            textarea.dispatchEvent(new Event('input'));
+        });
+
+        async function runCompiler() {
+            const btn = document.getElementById('compileBtn');
+            const input = document.getElementById('codeEditor').value.trim();
+            const stdin = document.getElementById('stdinEditor').value;
+            if (!input) return;
+
+            btn.disabled = true;
+            btn.innerHTML = `Compiling...`;
+
+            // Reset panels
+            for (let i = 1; i <= 6; i++) {
+                let currentContent = document.getElementById(`content-${i}`);
+                currentContent.innerHTML = '';
+                currentContent.onclick = null;
+                currentContent.style.cursor = 'default';
+                currentContent.title = '';
+
+                document.getElementById(`time-${i}`).innerText = '';
+                document.getElementById(`status-${i}`).className = 'phase-status';
+                document.getElementById(`status-${i}`).innerText = 'Waiting';
+            }
+            document.getElementById('content-7').style.color = '#1e293b';
+            document.getElementById('status-7').style.display = 'none';
+
+            const hasScopeOp = input.includes('::');
+            const scopeBox = document.getElementById('box-scope');
+            if (hasScopeOp) {
+                scopeBox.style.display = 'block';
+                document.getElementById('content-scope').innerHTML = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div>
+                            <h3 style="color: #2563eb; margin-top: 0;">Scope Detection</h3>
+                            <div id="scope-details" style="font-family: monospace; background: #e2e8f0; padding: 10px; border-radius: 4px; min-height: 50px;">
+                                Scanning for scope modifiers...
+                            </div>
+                        </div>
+                        <div>
+                            <h3 style="color: #2563eb; margin-top: 0;">C++ Scope Rules</h3>
+                            <ul style="font-size: 13px; line-height: 1.6; padding-left: 20px; margin-bottom: 0;">
+                                <li><b>::x</b> : Accesses the global variable <code>x</code>.</li>
+                                <li><b>A::x</b> : Accesses static member or nested type <code>x</code> in class/namespace <code>A</code>.</li>
+                                <li><b>A::display()</b> : Defines member function <code>display</code> outside class <code>A</code>.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            } else {
+                scopeBox.style.display = 'none';
+            }
+
+            try {
+                const response = await fetch('/compile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        expression: input,
+                        stdin: stdin
+                    })
+                });
+                const data = await response.json();
+
+                if (data.error && !data.output) {
+                    document.getElementById('content-1').innerHTML = data.error;
+                    document.getElementById('status-1').className = 'phase-status error';
+                    document.getElementById('status-1').innerText = 'Server Error';
+                    btn.disabled = false;
+                    btn.innerHTML = `<svg fill="currentColor" height="20" viewBox="0 0 24 24" width="20"><path d="M8 5v14l11-7z"/></svg> COMPILE INSTANTLY`;
+                    return;
+                }
+
+                parseAndDisplay(data.output);
+
+                if (data.execution) {
+                    document.getElementById('status-7').style.display = 'inline-block';
+                    document.getElementById('content-7').innerText = data.execution;
+                }
+            } catch (e) {
+                document.getElementById('content-1').innerHTML = "Server connection lost. Is python server.py running?";
+                document.getElementById('status-1').className = 'phase-status error';
+                btn.disabled = false;
+                btn.innerHTML = `<svg fill="currentColor" height="20" viewBox="0 0 24 24" width="20"><path d="M8 5v14l11-7z"/></svg> COMPILE INSTANTLY`;
+            }
+        }
+
+        function extract(text, startFlag, endFlag) {
+            let start = text.indexOf(startFlag);
+            if (start === -1) return null;
+            start += startFlag.length;
+
+            let end = endFlag ? text.indexOf(endFlag, start) : text.length;
+            if (end === -1) end = text.length;
+
+            return text.substring(start, end).trim();
+        }
+
+        function parseAndDisplay(output) {
+            const isLexicalError = output.includes("lexical error");
+            const isSyntaxError = output.includes("syntax error");
+            const isSemanticError = output.includes("semantic error");
+
+            let tac4a = extract(output, "[4] TAC (Standard Normal):\n", "\n\n[4b] TAC");
+            if (!tac4a) tac4a = extract(output, "[4] TAC (Standard Normal):\n", "\n\n[5]");
+            let tac4b = extract(output, "[4b] TAC (INNOVATION TWIST - Minimized Temps):\n", "\n\n[5]");
+            let mergedTac = tac4a || "";
+            if (tac4b) mergedTac += "\n\n--- INNOVATION TWIST (Minimized) ---\n\n" + tac4b;
+            if (!mergedTac) mergedTac = extract(output, "[4]", "***");
+
+            let rawTree = extract(output, "[2] SYNTAX TREE:\n", "\n[2b] SYNTAX TREE JSON:");
+            let jsonTree = extract(output, "[2b] SYNTAX TREE JSON:\n", "\n[3] SEMANTIC ANALYSIS:");
+            if (!jsonTree) {
+                rawTree = extract(output, "[2] SYNTAX TREE:\n", "\n[3] SEMANTIC ANALYSIS:") || extract(output, "[2] SYNTAX TREE:\n", "*** Compilation halted");
+            }
+
+            const chunks = [
+                { id: 1, text: extract(output, "[1] LEXICAL OUTPUT:\n", "\n\n[2] SYNTAX TREE:") || extract(output, "[1] LEXICAL OUTPUT:\n", "*** Compilation halted") },
+                { id: 2, text: rawTree },
+                { id: 3, text: extract(output, "[3] SEMANTIC ANALYSIS:\n", "\n\n[4] TAC") || extract(output, "[3] SEMANTIC ANALYSIS:\n", "*** Compilation halted") },
+                { id: 4, text: mergedTac },
+                { id: 5, text: extract(output, "[5] OPTIMIZED TAC", "\n\n[6] TARGET CODE") },
+                { id: 6, text: extract(output, "[6] TARGET CODE (Assembly):\n", "\n\n======") }
+            ];
+
+            const timeRegex = [
+                /1\. Lexical Analysis\s*:\s*(\d+ us)/,
+                /2\. Syntax Analysis\s*:\s*(\d+ us)/,
+                /3\. Semantic Analysis\s*:\s*(\d+ us)/,
+                /4b\. Minimized TAC\s*:\s*(\d+ us)/,
+                /5\. Code Optimization\s*:\s*(\d+ us)/,
+                /6\. Target Code Gen\s*:\s*(\d+ us)/
+            ];
+
+            // Fallback for Phase 4 Standard TAC match if 4b is not emitted
+            const fallbackTacMatch = /4a\. Standard TAC\s*:\s*(\d+ us)/;
+            const fallbackTacMatch2 = /4\. Intermed\. Code Gen\s*:\s*(\d+ us)/;
+
+            for (let i = 0; i < 6; i++) {
+                const chunk = chunks[i];
+                if (!chunk.text) continue;
+
+                const statusEl = document.getElementById(`status-${chunk.id}`);
+                const contentEl = document.getElementById(`content-${chunk.id}`);
+                const timeEl = document.getElementById(`time-${chunk.id}`);
+
+                let hasError = false;
+                if (chunk.id === 1 && isLexicalError) hasError = true;
+                if (chunk.id === 2 && isSyntaxError) hasError = true;
+                if (chunk.id === 3 && isSemanticError) hasError = true;
+
+                if (chunk.id === 5) {
+                    if (chunk.text.startsWith("(Based on Minimized TAC):\n")) chunk.text = chunk.text.substring(26).trim();
+                    else if (chunk.text.startsWith(":\n")) chunk.text = chunk.text.substring(2).trim();
+                }
+
+                // INSTANT Render Text
+                contentEl.innerHTML = chunk.text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+                if (chunk.id === 2 && jsonTree && !isSyntaxError) {
+                    try {
+                        const ast = JSON.parse(jsonTree);
+                        let mermaidCode = "graph TD;\n";
+                        let nodeId = 0;
+                        function traverse(node) {
+                            if (!node) return null;
+                            let id = "N" + (nodeId++);
+                            let safeName = node.name.replace(/"/g, '&quot;').replace(/[\[\]]/g, '');
+                            mermaidCode += `${id}["${safeName}"]\n`;
+                            let leftId = traverse(node.left);
+                            let rightId = traverse(node.right);
+                            if (leftId) mermaidCode += `${id} --> ${leftId}\n`;
+                            if (rightId) mermaidCode += `${id} --> ${rightId}\n`;
+                            return id;
+                        }
+                        traverse(ast);
+
+                        mermaid.render('mermaidGraph' + Date.now(), mermaidCode).then(res => {
+                            contentEl.innerHTML = res.svg;
+                            contentEl.style.cursor = 'zoom-in';
+                            contentEl.title = 'Click to open full AST Graph in a new tab';
+                            contentEl.onclick = function () {
+                                const newWin = window.open();
+                                newWin.document.write(`
+                                    <html>
+                                    <head>
+                                        <title>Full AST Tree</title>
+                                        <style>
+                                            body { background: #f0f2f5; margin: 0; display: flex; justify-content: center; padding: 40px; }
+                                            svg { max-width: none !important; height: auto; }
+                                        </style>
+                                    </head>
+                                    <body>${res.svg}</body>
+                                    </html>
+                                `);
+                            };
+                        }).catch(e => console.error("Mermaid error:", e));
+                    } catch (e) {
+                        console.error("JSON Parse error:", e);
+                    }
+                }
+
+                contentEl.scrollTop = contentEl.scrollHeight;
+
+                if (hasError) {
+                    statusEl.className = 'phase-status error';
+                    statusEl.innerText = 'Error Halted';
+                    let remaining = document.createElement('div');
+                    remaining.style.color = '#ff5252';
+                    remaining.style.marginTop = '10px';
+                    remaining.innerText = "*** Compilation aborted. ***";
+                    contentEl.appendChild(remaining);
+                    break;
+                } else {
+                    statusEl.className = 'phase-status done';
+                    statusEl.innerText = 'Completed';
+
+                    // Set Phase Execution Time
+                    let timeMatch = output.match(timeRegex[i]);
+                    if (!timeMatch && i === 3) timeMatch = output.match(fallbackTacMatch) || output.match(fallbackTacMatch2);
+
+                    if (timeMatch && timeMatch[1]) {
+                        timeEl.innerText = `⏱ ${timeMatch[1]}`;
+                    }
+                }
+            }
+
+            if (output.includes("Scope Analysis:")) {
+                const lines = output.split('\n');
+                const scopeLines = lines.filter(l => l.includes("Scope Analysis:"));
+                const details = document.getElementById('scope-details');
+                if (details) {
+                    details.innerHTML = scopeLines.map(l => `<div style="margin-bottom: 5px; color: #1e40af;"><b>✅ Resolved:</b> ${l.replace('Scope Analysis:', '').trim()}</div>`).join('');
+                }
+            }
+
+            const btn = document.getElementById('compileBtn');
+            btn.disabled = false;
+            btn.innerHTML = `<svg fill="currentColor" height="20" viewBox="0 0 24 24" width="20"><path d="M8 5v14l11-7z"/></svg> COMPILE INSTANTLY`;
+        }
+    </script>
+
+</body>
+
+</html>
